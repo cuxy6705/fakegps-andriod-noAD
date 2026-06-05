@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Fake GPS No Ad</string>
+    <string name="notification_channel_name">Mock GPS session</string>
+    <string name="notification_title">Mock GPS active</string>
+</resources>
