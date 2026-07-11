@@ -22,6 +22,8 @@ import com.example.myapplication.ui.theme.MyApplicationTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.osmdroid.config.Configuration
+import java.io.File
 
 class MainActivity : ComponentActivity() {
     private val permissionLauncher = registerForActivityResult(
@@ -32,6 +34,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Configuration.getInstance().apply {
+            userAgentValue = packageName
+            osmdroidBasePath = File(cacheDir, "osmdroid")
+            osmdroidTileCache = File(osmdroidBasePath, "tiles")
+        }
         enableEdgeToEdge()
         requestRuntimePermissions()
         setContent {
@@ -84,7 +91,7 @@ class MainActivity : ComponentActivity() {
             return
         }
 
-        MockGpsRepository.reportError("Resolving shared Google Maps link...")
+        MockGpsRepository.reportProgress(getString(R.string.msg_resolving_link))
         lifecycleScope.launch {
             val resolvedUrl = withContext(Dispatchers.IO) {
                 MapUrlResolver.resolve(url).getOrNull()
@@ -105,17 +112,17 @@ class MainActivity : ComponentActivity() {
     private fun geocodeThenApply(sharedText: String) {
         val query = SharedLocationText.firstAddressQuery(sharedText)
         if (query == null) {
-            MockGpsRepository.reportError("The shared text did not include coordinates or an address.")
+            MockGpsRepository.reportError(getString(R.string.error_shared_no_coordinate))
             return
         }
 
-        MockGpsRepository.reportError("Looking up shared address...")
+        MockGpsRepository.reportProgress(getString(R.string.msg_looking_up_address))
         lifecycleScope.launch {
             val coordinate = withContext(Dispatchers.IO) {
                 AddressGeocoder.geocode(this@MainActivity, query).getOrNull()
             }
             if (coordinate == null) {
-                MockGpsRepository.reportError("Could not find coordinates for: $query")
+                MockGpsRepository.reportError(getString(R.string.error_geocode_failed, query))
                 return@launch
             }
 

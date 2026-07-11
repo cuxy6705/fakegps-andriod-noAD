@@ -14,8 +14,8 @@ object MockGpsRepository {
             it.copy(
                 rawInput = rawInput,
                 parsedCoordinate = parsed.getOrNull(),
-                errorMessage = parsed.exceptionOrNull()?.message,
-                successMessage = null,
+                errorMessage = if (rawInput.isBlank()) null else parsed.exceptionOrNull()?.message,
+                infoMessage = null,
             )
         }
     }
@@ -26,19 +26,53 @@ object MockGpsRepository {
                 rawInput = "",
                 parsedCoordinate = null,
                 errorMessage = null,
-                successMessage = null,
+                infoMessage = null,
             )
         }
     }
 
-    fun markActive(coordinate: Coordinate) {
+    fun setMode(mode: MockMode) {
+        mutableState.update { it.copy(mode = mode) }
+    }
+
+    fun setSpeed(speedKmh: Float) {
+        mutableState.update { it.copy(speedKmh = speedKmh) }
+    }
+
+    fun selectOnMap(coordinate: Coordinate) {
+        mutableState.update { state ->
+            if (state.mode == MockMode.FIXED) {
+                state.copy(
+                    rawInput = coordinate.format(),
+                    parsedCoordinate = coordinate,
+                    errorMessage = null,
+                    infoMessage = null,
+                )
+            } else {
+                state.copy(routePoints = state.routePoints + coordinate)
+            }
+        }
+    }
+
+    fun removeLastRoutePoint() {
+        mutableState.update {
+            it.copy(routePoints = it.routePoints.dropLast(1))
+        }
+    }
+
+    fun clearRoute() {
+        mutableState.update { it.copy(routePoints = emptyList()) }
+    }
+
+    fun markActive(coordinate: Coordinate, announce: Boolean = false) {
         mutableState.update {
             it.copy(
-                parsedCoordinate = coordinate,
                 activeCoordinate = coordinate,
                 errorMessage = null,
-                successMessage = "Applied ${coordinate.latitude}, ${coordinate.longitude}",
+                infoMessage = null,
                 isActive = true,
+                startedAtMillis = if (announce) System.currentTimeMillis() else it.startedAtMillis ?: System.currentTimeMillis(),
+                lastEvent = if (announce) MockGpsEvent.APPLIED else it.lastEvent,
             )
         }
     }
@@ -48,13 +82,31 @@ object MockGpsRepository {
             it.copy(
                 activeCoordinate = null,
                 errorMessage = null,
-                successMessage = "Stopped mock location.",
                 isActive = false,
+                startedAtMillis = null,
+                routeProgress = null,
+                lastEvent = MockGpsEvent.STOPPED,
             )
         }
     }
 
+    fun markArrived() {
+        mutableState.update { it.copy(routeProgress = 1f, lastEvent = MockGpsEvent.ARRIVED) }
+    }
+
+    fun updateRouteProgress(progress: Float) {
+        mutableState.update { it.copy(routeProgress = progress) }
+    }
+
+    fun reportProgress(message: String) {
+        mutableState.update { it.copy(infoMessage = message, errorMessage = null) }
+    }
+
     fun reportError(message: String) {
-        mutableState.update { it.copy(errorMessage = message, successMessage = null) }
+        mutableState.update { it.copy(errorMessage = message, infoMessage = null) }
+    }
+
+    fun consumeEvent() {
+        mutableState.update { it.copy(lastEvent = null) }
     }
 }
